@@ -2668,10 +2668,6 @@ if(API_BASE){
       cb((j&&j.done)||[]);
     }).catch(function(){toast("Server bilan aloqa yo'q");cb(null)});
   });
-  if(!SUPA)window.setAdHook({
-    start:function(id,cb){api('/api/ad/start',{taskId:id}).then(function(j){cb(!!(j&&j.ok),j&&j.error)}).catch(function(){cb(false,"Server bilan aloqa yo'q")})},
-    claim:function(id,cb){api('/api/ad/claim',{taskId:id}).then(function(j){cb(!!(j&&j.ok),j&&j.error,j&&j.reward)}).catch(function(){cb(false,"Server bilan aloqa yo'q")})}
-  });
   if(!SUPA){
     window.setLookupHook(function(id,cb){api('/api/lookup',{id:id}).then(function(j){cb(!!(j&&j.ok),j,j&&j.error)}).catch(function(){cb(false,null,"Server bilan aloqa yo'q")})});
     window.setSendHook(function(to,amt,cb){api('/api/send',{to:to,amt:amt,bal:state.balance}).then(function(j){if(j&&j.ok)cb(true,'',j);else cb(false,(j&&j.error)||'Yuborilmadi')}).catch(function(){cb(false,"Server bilan aloqa yo'q")})});
