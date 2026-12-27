@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>SMO Coin</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script async src="https://sad.adsgram.ai/js/sad.min.js"></script>
 <!-- Fayllar bitta papkada bo'lsa shu qatorlar o'zgarishsiz qoladi. Alohida joyda bo'lsa, style.css va app.js o'rniga to'liq https:// havola yozing -->
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -792,6 +793,8 @@ function claim(t){
     return;
   }
   state.balance+=t.reward||0;state.taskDone[t.id]=true;delete pending[t.id];toast(t.reward?'+'+fmt(t.reward)+' coin olindi':'Bajarildi');renderTasks()}
+/* Reklama. Server: setAdHook({start:function(taskId,cb){cb(true)/cb(false,'xabar')}, claim:function(taskId,cb){cb(true,null,mukofot)/cb(false,'xabar')}}) */
+var AD_HOOK=null;window.setAdHook=function(o){AD_HOOK=o};
 function watchAd(t){
   if(adBusy)return;adBusy=true;
   var m=$('modal');
@@ -804,15 +807,38 @@ function watchAd(t){
     toast('+'+fmt(rw)+' coin olindi');renderTasks();
   }
   function claim(){
-    reward();
+    if(AD_HOOK&&AD_HOOK.claim)AD_HOOK.claim(t.id,function(g,msg,rw){if(g)reward(rw);else fail(msg||'Reklama hisoblanmadi')});
+    else reward();
+  }
+  function timer(u){
+    var sec=Math.max(20,t.sec||20),end=Date.now()+sec*1000,done=false;
+    var ov=document.createElement('div');
+    ov.style.cssText='position:fixed;inset:0;z-index:99999;background:#0b0f1a;display:flex;flex-direction:column';
+    ov.innerHTML='<div style="padding:10px 14px;color:#fff;font:600 15px system-ui;display:flex;align-items:center;gap:10px"><span>📺 Reklama</span><b id="adn" style="margin-left:auto;font-size:20px;color:#f2c25b">'+sec+'</b><button id="adx" disabled style="padding:6px 12px;border:0;border-radius:8px;background:#444;color:#aaa;font:600 14px system-ui">✕</button></div><div style="height:6px;background:rgba(255,255,255,.15)"><i id="adbar" style="display:block;height:100%;width:0;background:#f2c25b"></i></div><iframe id="adfr" src="'+u.replace(/"/g,'&quot;')+'" style="flex:1;border:0;background:#fff;width:100%" referrerpolicy="no-referrer"></iframe><div style="padding:8px;text-align:center"><a id="adopen" style="color:#9cf;font:14px system-ui;text-decoration:underline">↗ Reklama ko\'rinmasa, brauzerda oching</a></div>';
+    document.body.appendChild(ov);
+    function close(){clearInterval(iv);if(ov.parentNode)ov.parentNode.removeChild(ov)}
+    ov.querySelector('#adopen').onclick=function(){if(tg&&tg.openLink)tg.openLink(u);else window.open(u,'_blank')};
+    ov.querySelector('#adx').onclick=function(){if(done){close();claim()}else{if(confirm("Reklamani yopsangiz mukofot berilmaydi. Yopilsinmi?")){close();fail('Reklama yopildi, mukofot berilmadi')}}};
+    var iv=setInterval(function(){
+      var left=Math.max(0,Math.ceil((end-Date.now())/1000));
+      ov.querySelector('#adn').textContent=left;
+      ov.querySelector('#adbar').style.width=(100-left/sec*100)+'%';
+      if(left<=0&&!done){done=true;clearInterval(iv);close();claim()}
+    },250);
   }
   function begin(){
+    if(t.block&&window.Adsgram){
+      try{
+        window.Adsgram.init({blockId:String(t.block)}).show().then(function(){claim()}).catch(function(){fail("Reklama oxirigacha ko'rilmadi")});
+        return;
+      }catch(e){}
+    }
     var u=safeUrl(t.url);
-    if(!u){fail("Sayt havolasi kiritilmagan. Admin → Vazifalar → havola yozing");return}
-    location.replace(u);
-    claim();
+    if(!u){fail("Reklama havolasi kiritilmagan. Admin → Vazifalar → havola yozing");return}
+    timer(u);
   }
-  begin();
+  if(AD_HOOK&&AD_HOOK.start)AD_HOOK.start(t.id,function(g,msg){if(g)begin();else fail(msg||'Reklama hozir mavjud emas')});
+  else begin();
 }
 function runTask(t){
   if(EDIT)return;
@@ -1669,10 +1695,10 @@ ADM.sub={
   note:"Ro'yxat bo'sh bo'lsa, namunaviy kanallar ko'rinadi. Obuna bo'lganini haqiqatan tekshirish faqat bot serverida (getChatMember) bo'ladi."
 };
 ADM.tasks={
-  fields:[{id:'title',l:'VAZIFA NOMI',ph:'Nom',req:1},{id:'type',l:'TURI',sel:[['link','Havola (kanal, sayt)'],['ads',"Reklama ko'rish"]]},{id:'reward',l:'MUKOFOT (TANGA)',num:1,ph:'0',req:1},{id:'url',l:'HAVOLA (kanal yoki reklama sahifasi)',ph:'https://...'},{id:'limit',l:'KUNLIK LIMIT (REKLAMA UCHUN)',num:1,ph:'10'},{id:'cool',l:"KEYINGI REKLAMAGACHA KUTISH (soniya)",num:1,ph:'30'}],
+  fields:[{id:'title',l:'VAZIFA NOMI',ph:'Nom',req:1},{id:'type',l:'TURI',sel:[['link','Havola (kanal, sayt)'],['ads',"Reklama ko'rish"]]},{id:'reward',l:'MUKOFOT (TANGA)',num:1,ph:'0',req:1},{id:'url',l:'HAVOLA (kanal yoki reklama sahifasi)',ph:'https://...'},{id:'limit',l:'KUNLIK LIMIT (REKLAMA UCHUN)',num:1,ph:'10'},{id:'sec',l:'REKLAMA SONIYASI (kamida 20)',num:1,ph:'20'},{id:'cool',l:"KEYINGI REKLAMAGACHA KUTISH (soniya)",num:1,ph:'30'},{id:'stay',l:"SAYTDA TURISH SONIYASI (havola turi uchun)",num:1,ph:'10'},{id:'block',l:'ADSGRAM blockId (ixtiyoriy)',ph:'12345'}],
   row:function(o){return (o.type==='ads'?'🎬 ':'🎯 ')+o.title+' · +'+fmt(o.reward)},
   apply:function(a){window.setTasks(a.map(function(o){return {id:o.id,title:o.title,reward:o.reward,type:o.type==='ads'?'ads':'link',url:o.url||'',limit:o.limit||10,sec:Math.max(20,+o.sec||20),cool:Math.max(0,+o.cool||0),stay:Math.max(0,Math.min(300,+o.stay||0)),block:o.block||'',icon:o.type==='ads'?'🎬':'🎯',btn:"KO'RISH",hot:true}}))},
-  note:"Vazifa ustiga bosilganda HAVOLA maydonidagi saytga yo'naltiriladi."
+  note:"Havola turida: SAYTDA TURISH SONIYASI yozilsa, odam saytni ochgach shuncha soniya o'tmaguncha mukofot ololmaydi (masalan 10). Reklamada KEYINGI REKLAMAGACHA KUTISH - bitta reklamadan keyin keyingisini ko'rish uchun kutish vaqti. Reklama turida: soniya tugamaguncha mukofot berilmaydi. HAVOLA yozilsa reklama sahifasi haqiqatan ochiladi. ADSGRAM blockId yozilsa Adsgram'ning haqiqiy reklamasi ko'rsatiladi (video oxirigacha ko'rilsa mukofot). Soniya va limitni ishonchli tekshirish serverda bo'ladi (server.js)."
 };
 ADM.auction={
   fields:[{id:'title',l:'LOT NOMI',ph:'Nom',req:1},{id:'price',l:"BOSHLANG'ICH NARX",num:1,ph:'0',req:1},{id:'step',l:'STAVKA QADAMI',num:1,ph:'100',req:1},{id:'hours',l:'DAVOMIYLIGI (SOAT)',num:1,ph:'24',req:1},{id:'refund',l:"YUTQAZGANLARGA QAYTARILADIGAN FOIZ (0-100, odamlar KO'RMAYDI)",num:1,ph:'100'},{id:'desc',l:"MA'LUMOT (ixtiyoriy)",ph:'Lot haqida qisqacha'}],
@@ -2668,6 +2694,10 @@ if(API_BASE){
       cb((j&&j.done)||[]);
     }).catch(function(){toast("Server bilan aloqa yo'q");cb(null)});
   });
+  if(!SUPA)window.setAdHook({
+    start:function(id,cb){api('/api/ad/start',{taskId:id}).then(function(j){cb(!!(j&&j.ok),j&&j.error)}).catch(function(){cb(false,"Server bilan aloqa yo'q")})},
+    claim:function(id,cb){api('/api/ad/claim',{taskId:id}).then(function(j){cb(!!(j&&j.ok),j&&j.error,j&&j.reward)}).catch(function(){cb(false,"Server bilan aloqa yo'q")})}
+  });
   if(!SUPA){
     window.setLookupHook(function(id,cb){api('/api/lookup',{id:id}).then(function(j){cb(!!(j&&j.ok),j,j&&j.error)}).catch(function(){cb(false,null,"Server bilan aloqa yo'q")})});
     window.setSendHook(function(to,amt,cb){api('/api/send',{to:to,amt:amt,bal:state.balance}).then(function(j){if(j&&j.ok)cb(true,'',j);else cb(false,(j&&j.error)||'Yuborilmadi')}).catch(function(){cb(false,"Server bilan aloqa yo'q")})});
@@ -2764,6 +2794,10 @@ if(SUPA){
     if(!tu||!tu.id){cb(false,"Telegram ilovasini ichidan oching");return}
     var tid=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)});
     gameFn({action:'send',to:to,amt:amt,transferId:tid}).then(function(j){if(j&&j.ok){if(j.balance!=null)state.balance=j.balance;cb(true,'',j)}else cb(false,(j&&j.error)||'Yuborilmadi')}).catch(function(){cb(false,"Server bilan aloqa yo'q")});
+  });
+  window.setAdHook({
+    start:function(id,cb){gameFn({action:'task-start',taskId:id}).then(function(j){cb(!!(j&&j.ok),j&&j.error)}).catch(function(){cb(false,"Server bilan aloqa yo'q")})},
+    claim:function(id,cb){gameFn({action:'task-claim',taskId:id}).then(function(j){if(j&&j.ok){state.balance=j.balance;cb(true,null,j.reward)}else cb(false,j&&j.error)}).catch(function(){cb(false,"Server bilan aloqa yo'q")})}
   });
   window.setChestHook(function(id,cb){
     gameFn({action:'chest',id:id}).then(function(j){if(j&&j.ok)cb(true,j);else cb(false,null,(j&&j.error)||'Sandiq ochilmadi')}).catch(function(){cb(false,null,"Server bilan aloqa yo'q")});
