@@ -2769,10 +2769,6 @@ if(SUPA){
     var tid=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)});
     gameFn({action:'send',to:to,amt:amt,transferId:tid}).then(function(j){if(j&&j.ok){if(j.balance!=null)state.balance=j.balance;cb(true,'',j)}else cb(false,(j&&j.error)||'Yuborilmadi')}).catch(function(){cb(false,"Server bilan aloqa yo'q")});
   });
-  window.setAdHook({
-    start:function(id,cb){gameFn({action:'task-start',taskId:id}).then(function(j){cb(!!(j&&j.ok),j&&j.error)}).catch(function(){cb(false,"Server bilan aloqa yo'q")})},
-    claim:function(id,cb){gameFn({action:'task-claim',taskId:id}).then(function(j){if(j&&j.ok){state.balance=j.balance;cb(true,null,j.reward)}else cb(false,j&&j.error)}).catch(function(){cb(false,"Server bilan aloqa yo'q")})}
-  });
   window.setChestHook(function(id,cb){
     gameFn({action:'chest',id:id}).then(function(j){if(j&&j.ok)cb(true,j);else cb(false,null,(j&&j.error)||'Sandiq ochilmadi')}).catch(function(){cb(false,null,"Server bilan aloqa yo'q")});
   });
